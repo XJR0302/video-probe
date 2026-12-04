@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#E4E6EB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="视频探针" />
+  <title>张导 · 视频探针｜视频文案提取助手</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="bg-dots" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button type="button" id="brandHomeBtn" class="brand" aria-label="返回首页">
+        <img src="./assets/icon.svg" alt="" class="brand-icon" />
+        <div class="brand-text">
+          <span class="brand-title">张导 · 视频探针</span>
+          <span class="brand-sub mono">ZDS-01 · COPY PROBE</span>
+        </div>
+      </button>
+
+      <div class="topbar-actions">
+        <button type="button" id="navHistoryBtn" class="hw-btn" title="本地历史记录">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+          <span>历史</span>
+          <span id="historyCountBadge" class="count-pill hidden">0</span>
+        </button>
+
+        <button type="button" id="navSettingsBtn" class="hw-btn" title="随时修改 API Token">
+          <span id="tokenDot" class="status-dot dot-warn" aria-hidden="true"></span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          <span>设置</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 视图 1：提取台 -->
+    <section id="homeView" class="view active" aria-label="提取台">
+      <div class="hero">
+        <div class="hero-tag mono">
+          <span class="orange-led"></span>
+          <span>ZDS-01 · OPTICAL COPY PROBE · BYOK</span>
+        </div>
+        <h1>粘贴一条链接，直接提取口播全文</h1>
+        <p class="hero-desc">无需下载视频、不占手机空间，密钥与记录仅保存在当前设备本地。</p>
+      </div>
+
+      <div class="platform-strip" id="platformStrip" aria-label="支持平台">
+        <span class="plat-key" data-platform="weixin">视频号</span>
+        <span class="plat-key" data-platform="xiaohongshu">小红书</span>
+        <span class="plat-key" data-platform="bilibili">B站</span>
+        <span class="plat-key" data-platform="douyin">抖音</span>
+        <span class="plat-key" data-platform="kuaishou">快手</span>
+      </div>
+
+      <div id="tokenAlertBanner" class="alert-banner hidden">
+        <div class="alert-banner-text">
+          <strong>首次使用请先填入 ALAPI Token</strong>
+          <span>密钥仅存在当前设备浏览器中，随时可在右上角「设置」修改。</span>
+        </div>
+        <button type="button" id="bannerOpenSettingsBtn" class="hw-btn hw-btn-sm">去填写</button>
+      </div>
+
+      <div class="chassis-card input-card">
+        <span class="screw screw-tl" aria-hidden="true"></span>
+        <span class="screw screw-tr" aria-hidden="true"></span>
+        <span class="screw screw-bl" aria-hidden="true"></span>
+        <span class="screw screw-br" aria-hidden="true"></span>
+
+        <div class="chassis-top-bar">
+          <span class="model-code mono">INPUT BAY // CH-01</span>
+          <div class="ruler-bar" aria-hidden="true"></div>
+          <span class="model-code mono">READY</span>
+        </div>
+
+        <div class="input-header">
+          <label for="linkInput" class="input-label">分享链接或完整口令</label>
+          <div class="input-quick-actions">
+            <button type="button" id="pasteBtn" class="chip-btn">粘贴</button>
+            <button type="button" id="clearInputBtn" class="chip-btn">清空</button>
+          </div>
+        </div>
+
+        <textarea
+          id="linkInput"
+          class="link-textarea"
+          rows="4"
+          placeholder="直接粘贴视频链接，或一整段带中文的分享口令…&#10;支持：weixin.qq.com/sph/... ｜ xiaohongshu.com/... ｜ bilibili.com/... ｜ douyin.com/..."
+          spellcheck="false"
+        ></textarea>
+
+        <div id="detectedBar" class="detected-bar hidden">
+          <span id="detectedBadge" class="plat-badge">平台</span>
+          <span id="detectedUrl" class="detected-url mono"></span>
+        </div>
+
+        <div class="submit-row">
+          <button type="button" id="extractBtn" class="btn-orange btn-lg">
+            <span class="btn-led" aria-hidden="true"></span>
+            <span id="extractBtnText">启动提取</span>
+          </button>
+        </div>
+
+        <div id="progressBox" class="progress-box hidden" aria-live="polite">
+          <div class="wave-loader" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div class="progress-info">
+            <div class="progress-top">
+              <strong id="progressStatus">正在连接云端解析…</strong>
+              <span id="progressElapsed" class="mono">0s</span>
+            </div>
+            <p id="progressMeta" class="progress-meta"></p>
+          </div>
+          <button type="button" id="cancelExtractBtn" class="chip-btn danger-chip">取消</button>
+        </div>
+
+        <div id="errorBox" class="error-box hidden" role="alert">
+          <div class="error-title">提取未完成</div>
+          <p id="errorText" class="error-text"></p>
+          <div id="errorRecoveryRow" class="error-recovery hidden">
+            <button type="button" id="retryQueryBtn" class="hw-btn hw-btn-sm">免费查询刚才的任务</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="recent-section" id="recentSection">
+        <div class="section-head">
+          <h2>最近本地记录</h2>
+          <button type="button" id="viewAllHistoryBtn" class="text-link">查看全部 →</button>
+        </div>
+        <div id="recentList" class="recent-list"></div>
+      </div>
+
+      <div class="future-slot">
+        <span class="future-tag mono">EXT-SLOT</span>
+        <span class="future-text">后续可在「设置」接入大模型 Key，一键扩展为 AI 摘要、提炼金句与爆款改写智能体。</span>
+      </div>
+    </section>
+
+    <!-- 视图 2：结果页 -->
+    <section id="resultView" class="view hidden" aria-label="提取结果">
+      <div class="result-nav">
+        <button type="button" id="backToHomeBtn" class="hw-btn">← 返回继续提取</button>
+        <span id="resultPlatformBadge" class="plat-badge">平台</span>
+      </div>
+
+      <article class="chassis-card result-card">
+        <span class="screw screw-tl" aria-hidden="true"></span>
+        <span class="screw screw-tr" aria-hidden="true"></span>
+
+        <header class="result-header">
+          <h2 id="resultTitle" class="result-title">视频标题</h2>
+          <div class="result-meta mono" id="resultMeta"></div>
+        </header>
+
+        <div class="result-toolbar">
+          <button type="button" id="copyFullTextBtn" class="btn-orange">
+            一键复制全文
+          </button>
+          <div class="segmented" role="tablist" aria-label="视图切换">
+            <button type="button" id="tabPlainBtn" class="seg-btn active" role="tab" aria-selected="true">纯文本</button>
+            <button type="button" id="tabTimelineBtn" class="seg-btn" role="tab" aria-selected="false">时间轴</button>
+          </div>
+          <button type="button" id="exportMdBtn" class="hw-btn">导出 .md</button>
+        </div>
+
+        <div id="plainContentPane" class="result-body"></div>
+        <div id="timelineContentPane" class="timeline-body hidden"></div>
+      </article>
+    </section>
+
+    <!-- 视图 3：历史记录页 -->
+    <section id="historyView" class="view hidden" aria-label="历史记录">
+      <div class="result-nav">
+        <button type="button" id="historyBackBtn" class="hw-btn">← 返回提取台</button>
+        <button type="button" id="clearAllHistoryBtn" class="chip-btn danger-chip">清空全部记录</button>
+      </div>
+
+      <div class="chassis-card history-card">
+        <div class="history-search-row">
+          <input
+            type="search"
+            id="historySearchInput"
+            class="field-input"
+            placeholder="搜索标题、正文关键词或平台…"
+          />
+        </div>
+        <div id="historyFullList" class="history-full-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 设置弹窗（随时修改/清空 Token） -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-panel chassis-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="settingsModalTitle">接口与本地设置</h3>
+          <p class="modal-sub">密钥仅保存在您的设备浏览器中，随时可改可删。</p>
+        </div>
+        <button type="button" id="closeSettingsBtn" class="close-btn" aria-label="关闭设置">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="field-group">
+          <label for="tokenInput" class="field-label">ALAPI Token</label>
+          <div class="token-input-wrap">
+            <input
+              type="password"
+              id="tokenInput"
+              class="field-input mono"
+              placeholder="粘贴您的 ALAPI Token"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" id="toggleTokenVisBtn" class="chip-btn" aria-label="显示或隐藏 Token">显示</button>
+          </div>
+        </div>
+
+        <details class="guide-details">
+          <summary>还没有 Token？3 步免费领测试额度（适合群友 / 新用户）</summary>
+          <ol class="guide-steps">
+            <li>打开 <a href="https://www.alapi.cn" target="_blank" rel="noopener noreferrer">alapi.cn</a> 注册并登录账号。</li>
+            <li>进入控制台搜索「<strong>短视频文案提取</strong>」，点击申请免费试用（送 10 次体验；后续 10 元可买 1,000 次）。</li>
+            <li>在「Token 管理」复制您的 Token 填回上方即可，费用由您自己的账号独立结算。</li>
+          </ol>
+        </details>
+
+        <details class="guide-details">
+          <summary>高级选项（接口地址 / 超时 / 后续 AI 扩展）</summary>
+          <div class="advanced-fields">
+            <div class="field-group">
+              <label for="apiBaseInput" class="field-label">接口网关地址</label>
+              <input type="url" id="apiBaseInput" class="field-input mono" placeholder="https://v3.alapi.cn" />
+            </div>
+            <div class="field-group">
+              <label for="timeoutInput" class="field-label">单次提取超时（秒）</label>
+              <input type="number" id="timeoutInput" class="field-input mono" min="30" max="600" step="10" />
+            </div>
+            <p class="muted-note">后续版本可在此处扩展大模型 API Key，实现一键摘要、金句提炼与脚本仿写。</p>
+          </div>
+        </details>
+
+        <div class="privacy-pill">
+          <span>🔒</span>
+          <span>零服务器中转：本网页不设后端数据库，您的 Token 与提取记录 100% 留在本机。</span>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <button type="button" id="clearTokenBtn" class="hw-btn danger-text">清除 Token</button>
+        <button type="button" id="saveSettingsBtn" class="btn-orange">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

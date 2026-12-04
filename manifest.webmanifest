@@ -1,0 +1,23 @@
+{
+  "name": "张导 · 视频探针",
+  "short_name": "视频探针",
+  "description": "视频文案提取助手（纯前端零后端 · 支持视频号、小红书、B站、抖音）",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#E4E6EB",
+  "theme_color": "#E4E6EB",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
