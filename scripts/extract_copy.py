@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 零依赖短视频口播文案提取脚本（基于 ALAPI videoasr 接口）。
-支持视频号、小红书、B站、抖音、快手分享链接及音视频直链，本机零下载、直接云端出文案。
+支持微信视频号、小红书、B站、抖音、快手分享链接及音视频直链，本机零下载、直接云端出文案。
 """
 
 import argparse
@@ -14,18 +14,18 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 SUBMIT_URL = "https://v3.alapi.cn/api/videoasr/submit"
 QUERY_URL = "https://v3.alapi.cn/api/videoasr/query"
-DEFAULT_ENV_PATH = Path.home() / ".config" / "video-probe" / ".env"
-LEGACY_ENV_PATH = Path.home() / ".config" / "zds-extract" / ".env"
+DEFAULT_ENV_PATH = Path.home() / ".config" / "zds-extract" / ".env"
+LEGACY_ENV_PATH = Path.home() / ".config" / "video-copy" / ".env"
 
 URL_PATTERN = re.compile(r"https?://[^\s<>\"'（）()【】\[\]，。！？、]+")
 
 
 def load_token() -> str:
-    """优先从环境变量 ALAPI_TOKEN 读取，其次从 ~/.config/video-probe/.env 读取。"""
+    """优先从环境变量 ALAPI_TOKEN 读取，其次从 ~/.config/zds-extract/.env（兼容旧路径）读取。"""
     token = os.environ.get("ALAPI_TOKEN", "").strip()
     if token:
         return token
@@ -50,14 +50,14 @@ def load_token() -> str:
 def detect_platform(url: str) -> str:
     """根据域名与路径识别平台名称。"""
     lower = url.lower()
-    if "xiaohongshu.com" in lower or "xhslink.com" in lower:
+    if "xiaohongshu.com" in lower or "xhslink.com" in lower or "xhslink.cn" in lower or "xhscdn.com" in lower:
         return "小红书"
     if "bilibili.com" in lower or "b23.tv" in lower:
         return "B站"
     if "douyin.com" in lower or "iesdouyin.com" in lower:
         return "抖音"
     if "weixin.qq.com/sph" in lower or "channels.weixin.qq.com" in lower:
-        return "视频号"
+        return "微信视频号"
     if "kuaishou.com" in lower:
         return "快手"
     return "视频链接"
@@ -69,6 +69,7 @@ def normalize_url(url: str) -> str:
     parsed = urllib.parse.urlparse(cleaned)
     host = parsed.netloc.lower()
 
+    # 抖音搜索页/弹窗链接自动转为标准视频链接
     if "douyin.com" in host:
         qs = urllib.parse.parse_qs(parsed.query)
         modal_ids = qs.get("modal_id")
@@ -92,6 +93,71 @@ def extract_urls(inputs: List[str]) -> List[Tuple[str, str]]:
     return results
 
 
+XHS_UA = (
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
+    "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+)
+
+
+def _unescape_xhs_url(raw: str) -> str:
+    return raw.replace("\\u002F", "/").replace("\\/", "/").strip()
+
+
+def resolve_xiaohongshu_sd(url: str) -> Tuple[str, str]:
+    """抓取小红书分享页源码，提取无签名标清 MP4 直链与标题，失败则静默回退原链接。"""
+    lower = url.lower()
+    if lower.endswith(".mp4") or "xhscdn.com/stream/" in lower:
+        return url, ""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": XHS_UA}, method="GET")
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            html = resp.read().decode("utf-8", errors="replace")
+    except Exception:
+        return url, ""
+
+    title = ""
+    title_match = re.search(r"<title[^>]*>(.*?)</title>", html, re.S | re.I)
+    if title_match:
+        title = re.sub(r"\s*-\s*小红书\s*$", "", title_match.group(1)).strip()
+
+    state_match = re.search(r"window\.__INITIAL_STATE__\s*=\s*(\{.*?\})\s*</script>", html, re.S)
+    sd_raw = ""
+    if state_match:
+        raw_json = re.sub(r":\s*undefined\b", ": null", state_match.group(1))
+        try:
+            state = json.loads(raw_json)
+            note_data = (state.get("noteData") or {}).get("data", {}).get("noteData") or {}
+            if not note_data and isinstance((state.get("note") or {}).get("noteDetailMap"), dict):
+                first_note = next(iter(state["note"]["noteDetailMap"].values()), {})
+                note_data = first_note.get("note") or {}
+            if isinstance(note_data.get("title"), str) and note_data["title"].strip():
+                title = note_data["title"].strip()
+            stream = ((note_data.get("video") or {}).get("media") or {}).get("stream") or {}
+            for codec in ("h264", "h265"):
+                arr = stream.get(codec)
+                if isinstance(arr, list) and arr and isinstance(arr[0], dict):
+                    candidate = arr[0].get("masterUrl") or ""
+                    if candidate:
+                        sd_raw = candidate
+                        break
+        except Exception:
+            pass
+
+    if not sd_raw:
+        m = re.search(r"https?:\\?/\\?/sns-video-[a-z0-9-]+\.xhscdn\.com/stream/[^\"'\\\s<>]+", html)
+        if m:
+            sd_raw = m.group(0)
+
+    if not sd_raw:
+        return url, title
+
+    cleaned = _unescape_xhs_url(sd_raw)
+    parsed = urllib.parse.urlparse(cleaned)
+    if "/stream/" not in parsed.path:
+        return url, title
+    return f"https://sns-video-bd.xhscdn.com{parsed.path}", title
+
+
 def post_json(endpoint: str, payload: Dict[str, Any], timeout: int = 30) -> Dict[str, Any]:
     """发送 JSON POST 请求并解析返回。"""
     req = urllib.request.Request(
@@ -99,7 +165,7 @@ def post_json(endpoint: str, payload: Dict[str, Any], timeout: int = 30) -> Dict
         data=json.dumps(payload).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
-            "User-Agent": "video-probe/1.0",
+            "User-Agent": "zds-extract/1.0",
         },
         method="POST",
     )
@@ -110,7 +176,8 @@ def post_json(endpoint: str, payload: Dict[str, Any], timeout: int = 30) -> Dict
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", errors="replace")
         try:
-            return json.loads(body)
+            err_json = json.loads(body)
+            return err_json
         except Exception:
             raise RuntimeError(f"HTTP {e.code}: {body[:300]}") from e
     except urllib.error.URLError as e:
@@ -139,8 +206,8 @@ def explain_api_error(platform: str, res: Dict[str, Any]) -> str:
         hints.append("请登录 https://www.alapi.cn 在「短视频文案提取」页面点击申请接口。")
     elif code in (10005, 10006, 402, 403):
         hints.append("请检查 ALAPI 账户剩余次数或 Token 是否有效。")
-    if platform == "视频号":
-        hints.append("视频号如遇临时风控波动，可直接把视频转发给微信「腾讯元宝」免费提取文案作为兜底。")
+    if platform == "微信视频号":
+        hints.append("微信视频号如遇临时风控波动，可直接把视频转发给微信「腾讯元宝」免费提取文案作为兜底。")
     hint_text = " ".join(hints)
     return f"code={code}, message={msg}" + (f"（建议：{hint_text}）" if hint_text else "")
 
@@ -202,7 +269,12 @@ def submit_and_poll(
     pending: Dict[int, Dict[str, Any]] = {}
 
     for idx, (platform, url) in enumerate(targets):
-        res = post_json(SUBMIT_URL, {"token": token, "url": url})
+        submit_url = url
+        resolved_title = ""
+        if platform == "小红书":
+            submit_url, resolved_title = resolve_xiaohongshu_sd(url)
+
+        res = post_json(SUBMIT_URL, {"token": token, "url": submit_url})
         if not res.get("success") or res.get("code") != 200 or not isinstance(res.get("data"), dict):
             results.append(
                 {
@@ -215,6 +287,8 @@ def submit_and_poll(
             continue
 
         data = res["data"]
+        if resolved_title and not (data.get("title") or "").strip():
+            data["title"] = resolved_title
         tid = data.get("task_id")
         credits = data.get("credits")
         entry = {
@@ -222,6 +296,7 @@ def submit_and_poll(
             "url": url,
             "task_id": tid,
             "credits": credits,
+            "resolved_title": resolved_title,
             "data": data,
             "error": None,
         }
@@ -242,12 +317,15 @@ def submit_and_poll(
                 continue
 
             data = res["data"]
+            if entry.get("resolved_title") and not (data.get("title") or "").strip():
+                data["title"] = entry["resolved_title"]
             entry["data"] = data
             st = data.get("status")
             if st == "success":
                 finished_indices.append(idx)
             elif st in ("failed", "error"):
-                entry["error"] = f"云端处理失败（status={st}, message={res.get('message')}）"
+                err_detail = data.get("error") or res.get("message") or "未知错误"
+                entry["error"] = f"云端处理失败（status={st}，{err_detail}）"
                 finished_indices.append(idx)
 
         for idx in finished_indices:
@@ -281,12 +359,19 @@ def query_existing(token: str, task_ids: List[str]) -> List[Dict[str, Any]]:
         platform = detect_platform(video_url) if video_url else "视频"
         if "bilivideo.com" in video_url.lower():
             platform = "B站"
-        elif "rednotecdn.com" in video_url.lower() or "xiaohongshu.com" in video_url.lower():
+        elif "rednotecdn.com" in video_url.lower() or "xiaohongshu.com" in video_url.lower() or "xhscdn.com" in video_url.lower():
             platform = "小红书"
         elif "douyin" in video_url.lower() or "365yg.com" in video_url.lower():
             platform = "抖音"
         elif "finder.video.qq.com" in video_url.lower():
-            platform = "视频号"
+            platform = "微信视频号"
+
+        st = data.get("status")
+        q_err = None
+        if st in ("failed", "error"):
+            q_err = f"云端处理失败（{data.get('error') or st}）"
+        elif st != "success":
+            q_err = f"当前状态：{st}"
 
         results.append(
             {
@@ -295,7 +380,7 @@ def query_existing(token: str, task_ids: List[str]) -> List[Dict[str, Any]]:
                 "task_id": tid,
                 "credits": None,
                 "data": data,
-                "error": None if data.get("status") == "success" else f"当前状态：{data.get('status')}",
+                "error": q_err,
             }
         )
     return results

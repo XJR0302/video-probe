@@ -14,6 +14,7 @@ const DEFAULT_SETTINGS = {
   token: '',
   apiBase: DEFAULT_API_BASE,
   timeoutSec: DEFAULT_TIMEOUT_SEC,
+  xhsResolverUrl: '',
 };
 
 function safeParse(raw, fallback) {
@@ -37,6 +38,10 @@ export function getSettings() {
       Number.isFinite(Number(saved.timeoutSec)) && Number(saved.timeoutSec) >= 30
         ? Math.min(600, Math.round(Number(saved.timeoutSec)))
         : DEFAULT_TIMEOUT_SEC,
+    xhsResolverUrl:
+      typeof saved.xhsResolverUrl === 'string' && saved.xhsResolverUrl.trim()
+        ? saved.xhsResolverUrl.trim().replace(/\/+$/, '')
+        : '',
   };
 }
 
@@ -56,6 +61,10 @@ export function saveSettings(partial) {
     Number.isFinite(Number(next.timeoutSec)) && Number(next.timeoutSec) >= 30
       ? Math.min(600, Math.round(Number(next.timeoutSec)))
       : DEFAULT_TIMEOUT_SEC;
+  next.xhsResolverUrl =
+    typeof next.xhsResolverUrl === 'string' && next.xhsResolverUrl.trim()
+      ? next.xhsResolverUrl.trim().replace(/\/+$/, '')
+      : '';
 
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
   return next;

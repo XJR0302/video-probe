@@ -247,6 +247,15 @@
           <summary>高级选项（接口地址 / 超时 / 后续 AI 扩展）</summary>
           <div class="advanced-fields">
             <div class="field-group">
+              <label for="xhsResolverInput" class="field-label">小红书标清解析地址（可选）</label>
+              <input
+                type="url"
+                id="xhsResolverInput"
+                class="field-input mono"
+                placeholder="留空则直连 ALAPI；填入自建云函数地址可绕过 250MB 限制"
+              />
+            </div>
+            <div class="field-group">
               <label for="apiBaseInput" class="field-label">接口网关地址</label>
               <input type="url" id="apiBaseInput" class="field-input mono" placeholder="https://v3.alapi.cn" />
             </div>

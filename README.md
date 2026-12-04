@@ -22,4 +22,5 @@
 ---
 
 - 在线演示版（需在右上角设置填入你自己的 ALAPI Token）：https://zongyejohnson.github.io/video-probe/
+- 手机端绕过小红书 250MB 原画母带限制：可将 [`serverless/xhs-sd-resolver.js`](./serverless/xhs-sd-resolver.js) 部署到国内可直连的云函数（阿里云 FC / 腾讯云 SCF / Cloudflare Worker 绑定自定义域名），然后在右上角「设置 → 高级选项 → 小红书标清解析地址」填入该接口地址即可（该接口仅读取分享页 HTML 提取标清直链，不接触 ALAPI Token）。
 - 开源协议：[MIT](./LICENSE) © 张导 (zongyejohnson)

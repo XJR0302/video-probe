@@ -19,7 +19,13 @@ export function detectPlatform(url) {
   if (lower.includes('weixin.qq.com/sph') || lower.includes('channels.weixin.qq.com') || lower.includes('finder.video.qq.com')) {
     return PLATFORM_META.weixin;
   }
-  if (lower.includes('xiaohongshu.com') || lower.includes('xhslink.com') || lower.includes('rednotecdn.com')) {
+  if (
+    lower.includes('xiaohongshu.com') ||
+    lower.includes('xhslink.com') ||
+    lower.includes('xhslink.cn') ||
+    lower.includes('rednotecdn.com') ||
+    lower.includes('xhscdn.com')
+  ) {
     return PLATFORM_META.xiaohongshu;
   }
   if (lower.includes('bilibili.com') || lower.includes('b23.tv') || lower.includes('bilivideo.com')) {
@@ -140,6 +146,30 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export async function resolveXiaohongshuSd(url, resolverUrl) {
+  if (!resolverUrl || !url) return null;
+  const lower = url.toLowerCase();
+  if (lower.endsWith('.mp4') || lower.includes('xhscdn.com/stream/')) {
+    return null;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const endpoint = `${resolverUrl}?url=${encodeURIComponent(url)}`;
+    const resp = await fetch(endpoint, { method: 'GET', signal: controller.signal });
+    if (!resp.ok) return null;
+    const json = await resp.json();
+    if (json?.ok && json?.sdUrl) {
+      return { sdUrl: json.sdUrl, title: (json.title || '').trim() };
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * 完整执行提取流程：解析链接 -> 提交任务 -> 轮询直至完成（带瞬时网络容错重试）。
  */
@@ -147,6 +177,7 @@ export async function extractVideoCopy({
   token,
   rawInput,
   apiBase = 'https://v3.alapi.cn',
+  xhsResolverUrl = '',
   timeoutSec = 180,
   onProgress,
   signal,
@@ -156,6 +187,22 @@ export async function extractVideoCopy({
     throw new Error('未能识别出有效的视频链接，请确认包含 http:// 或 https://。');
   }
 
+  let submitUrl = parsed.url;
+  let resolvedTitle = '';
+  if (parsed.platform.id === 'xiaohongshu' && xhsResolverUrl) {
+    onProgress?.({
+      stage: 'resolving',
+      message: '正在读取小红书标清视频地址…',
+      platform: parsed.platform,
+      url: parsed.url,
+    });
+    const resolved = await resolveXiaohongshuSd(parsed.url, xhsResolverUrl);
+    if (resolved?.sdUrl) {
+      submitUrl = resolved.sdUrl;
+      resolvedTitle = resolved.title || '';
+    }
+  }
+
   onProgress?.({
     stage: 'submitting',
     message: `正在向云端提交 ${parsed.platform.label} 解析任务…`,
@@ -163,12 +210,15 @@ export async function extractVideoCopy({
     url: parsed.url,
   });
 
-  const submitRes = await submitExtractTask({ token, url: parsed.url, apiBase });
+  const submitRes = await submitExtractTask({ token, url: submitUrl, apiBase });
   if (!submitRes?.success || submitRes?.code !== 200 || !submitRes?.data) {
     throw new Error(formatApiError(parsed.platform.label, submitRes));
   }
 
   const submitData = submitRes.data;
+  if (resolvedTitle && !(submitData.title || '').trim()) {
+    submitData.title = resolvedTitle;
+  }
   const taskId = submitData.task_id;
   const credits = submitData.credits ?? null;
 
@@ -238,6 +288,9 @@ export async function extractVideoCopy({
     }
 
     const data = queryRes.data;
+    if (resolvedTitle && !(data.title || '').trim()) {
+      data.title = resolvedTitle;
+    }
     if (data.status === 'success') {
       return normalizeRecord({
         platform: parsed.platform,
@@ -249,12 +302,19 @@ export async function extractVideoCopy({
     }
 
     if (data.status === 'failed' || data.status === 'error') {
-      throw new Error(`云端转写失败（status=${data.status}，${queryRes.message || ''}）。`);
+      const detail = data.error || queryRes.message || '未知错误';
+      const extra =
+        detail.includes('250 MB') && !xhsResolverUrl
+          ? '（该视频原始母带过大；可在电脑端用 zds-extract 自动转标清提取，或在右上角设置中填写小红书标清解析接口）'
+          : '';
+      const terminalErr = new Error(`云端转写失败：${detail}${extra}`);
+      terminalErr.terminal = true;
+      throw terminalErr;
     }
 
     onProgress?.({
       stage: 'processing',
-      message: '正在精校标点与分段，马上就好…',
+      message: '云端正在提取音频并转写文字…',
       platform: parsed.platform,
       url: parsed.url,
       taskId,

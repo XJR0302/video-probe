@@ -78,6 +78,7 @@ const els = {
   closeSettingsBtn: $('closeSettingsBtn'),
   tokenInput: $('tokenInput'),
   toggleTokenVisBtn: $('toggleTokenVisBtn'),
+  xhsResolverInput: $('xhsResolverInput'),
   apiBaseInput: $('apiBaseInput'),
   timeoutInput: $('timeoutInput'),
   clearTokenBtn: $('clearTokenBtn'),
@@ -117,6 +118,7 @@ function syncSettingsUI() {
   els.tokenAlertBanner.classList.toggle('hidden', hasToken);
 
   els.tokenInput.value = settings.token;
+  els.xhsResolverInput.value = settings.xhsResolverUrl;
   els.apiBaseInput.value = settings.apiBase;
   els.timeoutInput.value = String(settings.timeoutSec);
 }
@@ -362,6 +364,7 @@ async function handleExtract() {
       token: settings.token,
       rawInput,
       apiBase: settings.apiBase,
+      xhsResolverUrl: settings.xhsResolverUrl,
       timeoutSec: settings.timeoutSec,
       signal: activeAbortController.signal,
       onProgress: (info) => {
@@ -382,7 +385,10 @@ async function handleExtract() {
   } catch (err) {
     setRunningState(false);
     const matchTid = (err.message || '').match(/task_[a-zA-Z0-9]+/);
-    showExtractError(err.message || '提取失败，请稍后重试', matchTid ? matchTid[0] : latestTaskId);
+    showExtractError(
+      err.message || '提取失败，请稍后重试',
+      err?.terminal ? '' : (matchTid ? matchTid[0] : latestTaskId)
+    );
   } finally {
     activeAbortController = null;
   }
@@ -407,8 +413,15 @@ async function handleFreeQueryTask(taskId) {
     if (!res?.success || res?.code !== 200 || !res?.data) {
       throw new Error(formatApiError('任务查询', res));
     }
-    if (res.data.status !== 'success') {
-      throw new Error(`任务仍在处理中（当前状态：${res.data.status}），请过几秒再点一次。`);
+    const st = res.data.status;
+    if (st === 'failed' || st === 'error') {
+      const detail = res.data.error || res.message || '云端处理失败';
+      setRunningState(false);
+      showExtractError(`云端转写失败：${detail}`, '');
+      return;
+    }
+    if (st !== 'success') {
+      throw new Error(`任务仍在处理中（当前状态：${st}），请过几秒再点一次。`);
     }
     const platform = detectPlatform(res.data.video_url || '');
     const record = normalizeRecord({
@@ -473,9 +486,10 @@ function bindEvents() {
 
   els.saveSettingsBtn.addEventListener('click', () => {
     const token = els.tokenInput.value.trim();
+    const xhsResolverUrl = els.xhsResolverInput.value.trim();
     const apiBase = els.apiBaseInput.value.trim();
     const timeoutSec = Number(els.timeoutInput.value);
-    saveSettings({ token, apiBase, timeoutSec });
+    saveSettings({ token, xhsResolverUrl, apiBase, timeoutSec });
     syncSettingsUI();
     closeSettingsModal();
     showToast(token ? '设置已保存到本机浏览器' : '已保存（当前 Token 为空）');
