@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="alu" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7F8FA"/>
+      <stop offset="100%" stop-color="#DDE1E8"/>
+    </linearGradient>
+    <linearGradient id="slot" x1="0" y1="140" x2="0" y2="372" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E4E7ED"/>
+      <stop offset="100%" stop-color="#F2F4F7"/>
+    </linearGradient>
+  </defs>
+  <!-- 满铺直角底色，交给 iOS 自动裁切原生圆角 -->
+  <rect width="512" height="512" fill="url(#alu)"/>
+  <!-- Corner Screws -->
+  <circle cx="64" cy="64" r="10" fill="#B6BDC9"/>
+  <circle cx="448" cy="64" r="10" fill="#B6BDC9"/>
+  <circle cx="64" cy="448" r="10" fill="#B6BDC9"/>
+  <circle cx="448" cy="448" r="10" fill="#B6BDC9"/>
+  <!-- Recessed Instrument Bay -->
+  <rect x="86" y="124" width="340" height="264" rx="34" fill="url(#slot)" stroke="#C2C8D3" stroke-width="4"/>
+  <!-- Precision Waveform Bars -->
+  <rect x="148" y="218" width="24" height="76" rx="12" fill="#18181B"/>
+  <rect x="192" y="176" width="24" height="160" rx="12" fill="#18181B"/>
+  <rect x="236" y="150" width="24" height="212" rx="12" fill="#FF4D00"/>
+  <rect x="280" y="186" width="24" height="140" rx="12" fill="#18181B"/>
+  <rect x="324" y="218" width="24" height="76" rx="12" fill="#18181B"/>
+  <!-- International Orange LED -->
+  <circle cx="386" cy="158" r="11" fill="#FF4D00"/>
+</svg>
