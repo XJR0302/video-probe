@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=1.0.1" />
+  <link rel="stylesheet" href="./styles.css?v=1.0.2" />
 </head>
 <body>
   <div class="bg-dots" aria-hidden="true"></div>
@@ -213,7 +213,7 @@
       <div class="modal-head">
         <div>
           <h3 id="settingsModalTitle">接口与本地设置</h3>
-          <p class="modal-sub">密钥仅保存在您的设备浏览器中，随时可改可删。· v1.0.1</p>
+          <p class="modal-sub">密钥仅保存在您的设备浏览器中，随时可改可删。· v1.0.2</p>
         </div>
         <button type="button" id="closeSettingsBtn" class="close-btn" aria-label="关闭设置">✕</button>
       </div>
@@ -252,7 +252,7 @@
                 type="url"
                 id="xhsResolverInput"
                 class="field-input mono"
-                placeholder="留空则直连 ALAPI；填入自建云函数地址可绕过 250MB 限制"
+                placeholder="已内置默认解析通道（留空自动使用默认）"
               />
             </div>
             <div class="field-group">
@@ -282,6 +282,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=1.0.1"></script>
+  <script type="module" src="./js/app.js?v=1.0.2"></script>
 </body>
 </html>

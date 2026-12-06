@@ -9,12 +9,13 @@ const MAX_HISTORY_ITEMS = 50;
 
 export const DEFAULT_API_BASE = 'https://v3.alapi.cn';
 export const DEFAULT_TIMEOUT_SEC = 180;
+export const DEFAULT_XHS_RESOLVER_URL = 'https://1550014268-2atne6tn2w.ap-shanghai.tencentscf.com';
 
 const DEFAULT_SETTINGS = {
   token: '',
   apiBase: DEFAULT_API_BASE,
   timeoutSec: DEFAULT_TIMEOUT_SEC,
-  xhsResolverUrl: '',
+  xhsResolverUrl: DEFAULT_XHS_RESOLVER_URL,
 };
 
 function safeParse(raw, fallback) {
@@ -41,7 +42,7 @@ export function getSettings() {
     xhsResolverUrl:
       typeof saved.xhsResolverUrl === 'string' && saved.xhsResolverUrl.trim()
         ? saved.xhsResolverUrl.trim().replace(/\/+$/, '')
-        : '',
+        : DEFAULT_XHS_RESOLVER_URL,
   };
 }
 
@@ -64,7 +65,7 @@ export function saveSettings(partial) {
   next.xhsResolverUrl =
     typeof next.xhsResolverUrl === 'string' && next.xhsResolverUrl.trim()
       ? next.xhsResolverUrl.trim().replace(/\/+$/, '')
-      : '';
+      : DEFAULT_XHS_RESOLVER_URL;
 
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
   return next;
