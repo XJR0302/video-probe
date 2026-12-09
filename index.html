@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=1.0.2" />
+  <link rel="stylesheet" href="./styles.css?v=1.1.0" />
 </head>
 <body>
   <div class="bg-dots" aria-hidden="true"></div>
@@ -57,8 +57,13 @@
           <span class="orange-led"></span>
           <span>ZDS-01 · OPTICAL COPY PROBE · BYOK</span>
         </div>
-        <h1>粘贴一条链接，直接提取口播全文</h1>
-        <p class="hero-desc">无需下载视频、不占手机空间，密钥与记录仅保存在当前设备本地。</p>
+        <h1 id="heroTitle">粘贴一条链接，直接提取口播全文</h1>
+        <p class="hero-desc" id="heroDesc">无需下载视频、不占手机空间，密钥与记录仅保存在当前设备本地。</p>
+      </div>
+
+      <div class="mode-switch" id="modeSwitch" role="tablist" aria-label="解析模式">
+        <button type="button" id="modeCopyBtn" class="mode-tab active" data-mode="copy" role="tab" aria-selected="true">📝 提取文案</button>
+        <button type="button" id="modeVideoBtn" class="mode-tab" data-mode="video" role="tab" aria-selected="false">🎬 无水印直链</button>
       </div>
 
       <div class="platform-strip" id="platformStrip" aria-label="支持平台">
@@ -101,7 +106,7 @@
           id="linkInput"
           class="link-textarea"
           rows="4"
-          placeholder="直接粘贴视频链接，或一整段带中文的分享口令…&#10;支持：weixin.qq.com/sph/... ｜ xiaohongshu.com/... ｜ bilibili.com/... ｜ douyin.com/..."
+          placeholder="直接粘贴视频链接，或一整段带中文的分享口令…&#10;文案模式支持：视频号/小红书/B站/抖音/快手&#10;无水印模式支持：抖音/快手/小红书/B站/微博等"
           spellcheck="false"
         ></textarea>
 
@@ -170,7 +175,7 @@
           <div class="result-meta mono" id="resultMeta"></div>
         </header>
 
-        <div class="result-toolbar">
+        <div class="result-toolbar" id="copyToolbar">
           <button type="button" id="copyFullTextBtn" class="btn-orange">
             一键复制全文
           </button>
@@ -183,6 +188,32 @@
 
         <div id="plainContentPane" class="result-body"></div>
         <div id="timelineContentPane" class="timeline-body hidden"></div>
+
+        <!-- 无水印直链结果面板 -->
+        <div id="videoResultPane" class="video-result-pane hidden">
+          <div id="videoCoverWrap" class="video-cover-wrap hidden">
+            <img id="videoCoverImg" class="video-cover-img" alt="视频封面" />
+            <button type="button" id="playOverlayBtn" class="play-overlay" aria-label="播放视频">▶ 播放</button>
+          </div>
+          <div id="videoMetaRow" class="video-meta-row"></div>
+          <div class="link-output-block">
+            <div class="link-output-head">
+              <span class="link-output-label">无水印视频直链</span>
+              <span id="videoLinkStatus" class="link-output-status mono"></span>
+            </div>
+            <textarea id="videoUrlText" class="video-url-text mono" readonly rows="3"></textarea>
+            <div class="video-actions">
+              <button type="button" id="copyVideoUrlBtn" class="btn-orange">复制直链</button>
+              <button type="button" id="openVideoBtn" class="hw-btn">打开播放</button>
+              <button type="button" id="downloadVideoBtn" class="hw-btn">下载视频</button>
+            </div>
+            <p class="video-tip">手机浏览器点「下载视频」可能改为直接播放，可长按画面选「存储到文件/相册」；电脑端右键直链另存即可。</p>
+          </div>
+          <div id="videoPicsBlock" class="video-pics-block hidden">
+            <div class="link-output-label">图文笔记图片</div>
+            <div id="videoPicsList" class="video-pics-list"></div>
+          </div>
+        </div>
       </article>
     </section>
 
@@ -213,7 +244,7 @@
       <div class="modal-head">
         <div>
           <h3 id="settingsModalTitle">接口与本地设置</h3>
-          <p class="modal-sub">密钥仅保存在您的设备浏览器中，随时可改可删。· v1.0.2</p>
+          <p class="modal-sub">密钥仅保存在您的设备浏览器中，随时可改可删。· v1.1.0</p>
         </div>
         <button type="button" id="closeSettingsBtn" class="close-btn" aria-label="关闭设置">✕</button>
       </div>
@@ -282,6 +313,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=1.0.2"></script>
+  <script type="module" src="./js/app.js?v=1.1.0"></script>
 </body>
 </html>
