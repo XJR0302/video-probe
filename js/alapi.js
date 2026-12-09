@@ -97,9 +97,14 @@ export function formatApiError(platformLabel, res) {
   return `${msg}${code !== undefined ? `（code=${code}）` : ''}`;
 }
 
-async function postJson(endpoint, payload, timeoutMs = 25000) {
+async function postJson(endpoint, payload, timeoutMs = 25000, externalSignal) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
   try {
     const resp = await fetch(endpoint, {
       method: 'POST',
@@ -120,6 +125,7 @@ async function postJson(endpoint, payload, timeoutMs = 25000) {
     return json;
   } catch (err) {
     if (err?.name === 'AbortError') {
+      if (externalSignal?.aborted) throw new Error('已取消本次解析。');
       throw new Error('请求超时，请检查网络连接');
     }
     const rawMsg = String(err?.message || '');
@@ -131,6 +137,7 @@ async function postJson(endpoint, payload, timeoutMs = 25000) {
     throw err;
   } finally {
     clearTimeout(timer);
+    if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
   }
 }
 
@@ -140,6 +147,53 @@ export async function submitExtractTask({ token, url, apiBase = 'https://v3.alap
 
 export async function queryExtractTask({ token, taskId, apiBase = 'https://v3.alapi.cn' }) {
   return postJson(`${apiBase}/api/videoasr/query`, { token, task_id: taskId });
+}
+
+/** 无水印聚合解析接口：一步拿到视频直链（无需轮询）。 */
+export async function parseNoWatermark({ token, rawInput, apiBase = 'https://v3.alapi.cn', signal }) {
+  const parsed = parseShareInput(rawInput);
+  if (!parsed) {
+    throw new Error('未能识别出有效的视频链接，请确认包含 http:// 或 https://。');
+  }
+  const res = await postJson(`${apiBase}/api/video/url`, { token, url: parsed.url }, 30000, signal);
+  if (res?.code !== 200 || !res?.data) {
+    const code = res?.code;
+    const msg = res?.message || res?.msg || '未知错误';
+    if (code === 10004) {
+      throw new Error('接口未开通（code=10004）：请去 alapi.cn 控制台确认「短视频聚合解析」已开通。');
+    }
+    if (code === 10005 || code === 10006 || code === 402 || code === 403) {
+      throw new Error(`Token 无效或额度不足（code=${code}）：请在右上角「设置」核对 Token，或去 alapi.cn 充值。`);
+    }
+    throw new Error(`${msg}${code !== undefined ? `（code=${code}）` : ''}`);
+  }
+  return normalizeVideoRecord({ platform: parsed.platform, sourceUrl: parsed.url, data: res.data });
+}
+
+export function normalizeVideoRecord({ platform, sourceUrl, data }) {
+  const pics = Array.isArray(data.pics) ? data.pics.slice() : [];
+  if (Array.isArray(data.livephoto)) {
+    for (const lp of data.livephoto) {
+      const u = typeof lp === 'string' ? lp : lp?.image || lp?.url;
+      if (u) pics.push(u);
+    }
+  }
+  const videoUrl = data.video_url || '';
+  return {
+    id: `video_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    kind: 'video',
+    platformId: platform.id,
+    platformLabel: platform.label,
+    badgeClass: platform.badgeClass,
+    sourceUrl: sourceUrl || videoUrl,
+    title: (data.title || '（无标题）').trim(),
+    cover: data.cover_url || data.cover || '',
+    videoUrl,
+    pics,
+    audio: data.audio || '',
+    duration: Number(data.duration) || 0,
+    createdAt: Date.now(),
+  };
 }
 
 function sleep(ms) {
