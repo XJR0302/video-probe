@@ -11,6 +11,7 @@ import {
   parseShareInput,
   extractVideoCopy,
   queryExtractTask,
+  parseNoWatermark,
   normalizeRecord,
   detectPlatform,
   formatDuration,
@@ -30,6 +31,12 @@ const els = {
   homeView: $('homeView'),
   resultView: $('resultView'),
   historyView: $('historyView'),
+
+  heroTitle: $('heroTitle'),
+  heroDesc: $('heroDesc'),
+  modeSwitch: $('modeSwitch'),
+  modeCopyBtn: $('modeCopyBtn'),
+  modeVideoBtn: $('modeVideoBtn'),
 
   platformStrip: $('platformStrip'),
   tokenAlertBanner: $('tokenAlertBanner'),
@@ -62,12 +69,26 @@ const els = {
   resultPlatformBadge: $('resultPlatformBadge'),
   resultTitle: $('resultTitle'),
   resultMeta: $('resultMeta'),
+  copyToolbar: $('copyToolbar'),
   copyFullTextBtn: $('copyFullTextBtn'),
   tabPlainBtn: $('tabPlainBtn'),
   tabTimelineBtn: $('tabTimelineBtn'),
   exportMdBtn: $('exportMdBtn'),
   plainContentPane: $('plainContentPane'),
   timelineContentPane: $('timelineContentPane'),
+
+  videoResultPane: $('videoResultPane'),
+  videoCoverWrap: $('videoCoverWrap'),
+  videoCoverImg: $('videoCoverImg'),
+  playOverlayBtn: $('playOverlayBtn'),
+  videoMetaRow: $('videoMetaRow'),
+  videoLinkStatus: $('videoLinkStatus'),
+  videoUrlText: $('videoUrlText'),
+  copyVideoUrlBtn: $('copyVideoUrlBtn'),
+  openVideoBtn: $('openVideoBtn'),
+  downloadVideoBtn: $('downloadVideoBtn'),
+  videoPicsBlock: $('videoPicsBlock'),
+  videoPicsList: $('videoPicsList'),
 
   historyBackBtn: $('historyBackBtn'),
   clearAllHistoryBtn: $('clearAllHistoryBtn'),
@@ -92,6 +113,7 @@ let activeAbortController = null;
 let elapsedTimer = null;
 let lastFailedTaskId = '';
 let toastTimer = null;
+let currentMode = 'copy'; // 'copy' 提取文案 | 'video' 无水印直链
 
 function showToast(msg) {
   els.toast.textContent = msg;
@@ -107,6 +129,29 @@ function switchView(viewName) {
   els.resultView.classList.toggle('hidden', viewName !== 'result');
   els.historyView.classList.toggle('hidden', viewName !== 'history');
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function applyMode(mode) {
+  currentMode = mode === 'video' ? 'video' : 'copy';
+  const isVideo = currentMode === 'video';
+
+  els.modeCopyBtn.classList.toggle('active', !isVideo);
+  els.modeVideoBtn.classList.toggle('active', isVideo);
+  els.modeCopyBtn.setAttribute('aria-selected', String(!isVideo));
+  els.modeVideoBtn.setAttribute('aria-selected', String(isVideo));
+
+  if (isVideo) {
+    els.heroTitle.textContent = '粘贴一条链接，直取无水印视频直链';
+    els.heroDesc.textContent = '一键解析抖音/快手/小红书/B站等无水印原片直链，可复制、播放或下载。';
+    els.linkInput.placeholder = '粘贴视频分享链接或整段口令…\n支持：抖音 / 快手 / 小红书 / B站 / 微博等';
+  } else {
+    els.heroTitle.textContent = '粘贴一条链接，直接提取口播全文';
+    els.heroDesc.textContent = '无需下载视频、不占手机空间，密钥与记录仅保存在当前设备本地。';
+    els.linkInput.placeholder = '直接粘贴视频链接，或一整段带中文的分享口令…\n文案模式支持：视频号/小红书/B站/抖音/快手';
+  }
+  els.progressStatus.textContent = isVideo ? '正在解析无水印直链…' : '正在连接云端解析…';
+  els.extractBtnText.textContent = isVideo ? '解析直链' : '启动提取';
+  els.errorBox.classList.add('hidden');
 }
 
 function syncSettingsUI() {
@@ -256,8 +301,13 @@ function updateInputDetection() {
 }
 
 function setRunningState(isRunning) {
+  const isVideo = currentMode === 'video';
   els.extractBtn.disabled = isRunning;
-  els.extractBtnText.textContent = isRunning ? '正在解码中…' : '启动提取';
+  if (isRunning) {
+    els.extractBtnText.textContent = isVideo ? '正在解析…' : '正在解码中…';
+  } else {
+    els.extractBtnText.textContent = isVideo ? '解析直链' : '启动提取';
+  }
   els.progressBox.classList.toggle('hidden', !isRunning);
 
   if (isRunning) {
@@ -287,6 +337,16 @@ function openResultView(record) {
   els.resultPlatformBadge.className = `plat-badge ${record.badgeClass || ''}`;
   els.resultPlatformBadge.textContent = record.platformLabel || '视频';
   els.resultTitle.textContent = record.title || '（无标题）';
+
+  if (record.kind === 'video') {
+    renderVideoResult(record);
+    switchView('result');
+    return;
+  }
+
+  // 文案模式：显示文案相关 UI，隐藏无水印面板
+  els.copyToolbar.classList.remove('hidden');
+  els.videoResultPane.classList.add('hidden');
 
   const metaParts = [
     `时长 ${formatDuration(record.duration)}`,
@@ -336,6 +396,56 @@ function openResultView(record) {
   switchView('result');
 }
 
+function renderVideoResult(record) {
+  // 隐藏文案专属 UI，显示无水印面板
+  els.copyToolbar.classList.add('hidden');
+  els.plainContentPane.classList.add('hidden');
+  els.timelineContentPane.classList.add('hidden');
+  els.videoResultPane.classList.remove('hidden');
+
+  // 标题区元信息
+  els.resultMeta.textContent = record.duration ? `时长 ${formatDuration(record.duration)}` : '无水印直链 · 已就绪';
+
+  // 封面
+  if (record.cover) {
+    els.videoCoverWrap.classList.remove('hidden');
+    els.videoCoverImg.src = record.cover;
+    els.videoCoverImg.onerror = () => els.videoCoverWrap.classList.add('hidden');
+    els.playOverlayBtn.classList.toggle('hidden', !record.videoUrl);
+  } else {
+    els.videoCoverWrap.classList.add('hidden');
+  }
+
+  // 直链
+  const hasVideo = Boolean(record.videoUrl);
+  els.videoUrlText.value = hasVideo ? record.videoUrl : '（该内容未解析到视频直链，可能是图文笔记，见下方图片）';
+  els.videoLinkStatus.textContent = hasVideo ? 'READY' : 'NO-VIDEO';
+  els.copyVideoUrlBtn.disabled = !hasVideo;
+  els.openVideoBtn.disabled = !hasVideo;
+  els.downloadVideoBtn.disabled = !hasVideo;
+
+  // 图文笔记图片
+  els.videoPicsList.innerHTML = '';
+  if (Array.isArray(record.pics) && record.pics.length > 0) {
+    els.videoPicsBlock.classList.remove('hidden');
+    record.pics.forEach((url, i) => {
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.className = 'video-pic-item';
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = `图片 ${i + 1}`;
+      img.loading = 'lazy';
+      a.append(img);
+      els.videoPicsList.append(a);
+    });
+  } else {
+    els.videoPicsBlock.classList.add('hidden');
+  }
+}
+
 async function handleExtract() {
   const settings = getSettings();
   if (!settings.token) {
@@ -349,6 +459,10 @@ async function handleExtract() {
     showToast('请先粘贴视频链接或分享口令');
     els.linkInput.focus();
     return;
+  }
+
+  if (currentMode === 'video') {
+    return handleNoWatermark(settings, rawInput);
   }
 
   activeAbortController = new AbortController();
@@ -389,6 +503,31 @@ async function handleExtract() {
       err.message || '提取失败，请稍后重试',
       err?.terminal ? '' : (matchTid ? matchTid[0] : latestTaskId)
     );
+  } finally {
+    activeAbortController = null;
+  }
+}
+
+async function handleNoWatermark(settings, rawInput) {
+  activeAbortController = new AbortController();
+  setRunningState(true);
+  els.progressStatus.textContent = '正在解析无水印直链…';
+  els.progressMeta.textContent = '';
+  els.errorBox.classList.add('hidden');
+
+  try {
+    const record = await parseNoWatermark({
+      token: settings.token,
+      rawInput,
+      apiBase: settings.apiBase,
+      signal: activeAbortController.signal,
+    });
+    setRunningState(false);
+    openResultView(record);
+    showToast(record.videoUrl ? '直链已解析，可复制或下载' : '已解析（该内容无视频直链）');
+  } catch (err) {
+    setRunningState(false);
+    showExtractError(err.message || '解析失败，请稍后重试', '');
   } finally {
     activeAbortController = null;
   }
@@ -442,6 +581,19 @@ async function handleFreeQueryTask(taskId) {
   }
 }
 
+function downloadVideo(url, title) {
+  const safeTitle = (title || 'video').replace(/[\\/:*?"<>|]/g, '_').slice(0, 40);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${safeTitle}.mp4`;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  document.body.append(a);
+  a.click();
+  a.remove();
+  showToast('已触发下载，若改为直接播放可长按画面保存');
+}
+
 async function copyText(text, successMsg) {
   try {
     await navigator.clipboard.writeText(text);
@@ -461,6 +613,9 @@ function bindEvents() {
   els.brandHomeBtn.addEventListener('click', () => switchView('home'));
   els.backToHomeBtn.addEventListener('click', () => switchView('home'));
   els.historyBackBtn.addEventListener('click', () => switchView('home'));
+
+  els.modeCopyBtn.addEventListener('click', () => applyMode('copy'));
+  els.modeVideoBtn.addEventListener('click', () => applyMode('video'));
 
   els.navHistoryBtn.addEventListener('click', () => {
     renderHistory();
@@ -541,6 +696,26 @@ function bindEvents() {
     copyText(currentRecord.text || '', '完整口播文案已复制');
   });
 
+  els.copyVideoUrlBtn.addEventListener('click', () => {
+    if (!currentRecord?.videoUrl) return;
+    copyText(currentRecord.videoUrl, '无水印直链已复制');
+  });
+
+  els.openVideoBtn.addEventListener('click', () => {
+    if (!currentRecord?.videoUrl) return;
+    window.open(currentRecord.videoUrl, '_blank', 'noopener,noreferrer');
+  });
+
+  els.downloadVideoBtn.addEventListener('click', () => {
+    if (!currentRecord?.videoUrl) return;
+    downloadVideo(currentRecord.videoUrl, currentRecord.title);
+  });
+
+  els.playOverlayBtn.addEventListener('click', () => {
+    if (!currentRecord?.videoUrl) return;
+    window.open(currentRecord.videoUrl, '_blank', 'noopener,noreferrer');
+  });
+
   els.tabPlainBtn.addEventListener('click', () => {
     els.tabPlainBtn.classList.add('active');
     els.tabTimelineBtn.classList.remove('active');
@@ -582,6 +757,7 @@ function bindEvents() {
 function init() {
   syncSettingsUI();
   renderHistory();
+  applyMode('copy');
   updateInputDetection();
   bindEvents();
 
