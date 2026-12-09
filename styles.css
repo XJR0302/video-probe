@@ -87,6 +87,7 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   background: none;
   border: none;
   padding: 0;
@@ -105,26 +106,43 @@ body {
 
 .brand-text {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
 }
 
 .brand-title {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.01em;
   color: var(--text);
+  white-space: nowrap;
 }
 
 .brand-sub {
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  font-size: 8.5px;
+  letter-spacing: 0.06em;
   color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* 窄屏下隐藏型号副标题，保证品牌名始终单行不换行 */
+@media (max-width: 480px) {
+  .brand-sub {
+    display: none;
+  }
+  .brand-icon {
+    width: 34px;
+    height: 34px;
+  }
 }
 
 .topbar-actions {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 /* 实体机械键帽按钮 */
@@ -141,6 +159,8 @@ body {
   color: var(--text);
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   box-shadow: 0 2px 0 #c2c8d3, inset 0 1px 0 #ffffff;
   transition: transform 0.1s, box-shadow 0.1s, border-color 0.15s;
