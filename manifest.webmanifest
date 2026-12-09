@@ -1,7 +1,7 @@
 {
-  "name": "张导 · 视频探针",
-  "short_name": "视频探针",
-  "description": "视频文案提取助手（纯前端零后端 · 支持视频号、小红书、B站、抖音）",
+  "name": "宣不演工作台",
+  "short_name": "宣不演工作台",
+  "description": "短视频文案提取 + 无水印解析工作台（纯前端零后端 · 支持视频号、小红书、B站、抖音、快手）",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#E4E6EB",
